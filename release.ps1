@@ -4,15 +4,19 @@ param([string]$Notes = "")
 
 $ErrorActionPreference = "Stop"
 $key = "$env:USERPROFILE\.tauri\ipx-ssh.key"
-$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content $key -Raw
-$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '""'
 
-npm run tauri build
+# Key hat kein Passwort, das lässt sich per Env-Variable nicht sauber übergeben -> selbst signieren
+$override = "$env:TEMP\ipx-ssh-nosign.json"
+[IO.File]::WriteAllText($override, '{"bundle":{"createUpdaterArtifacts":false}}')
+npm run tauri build -- --config $override
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 $ver = (Get-Content src-tauri\tauri.conf.json -Raw | ConvertFrom-Json).version
 $dir = "src-tauri\target\release\bundle\nsis"
 $exe = "iPxSSH_${ver}_x64-setup.exe"
+
+npx tauri signer sign -f $key -p '""' "$dir\$exe"
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 $latest = [ordered]@{
   version   = $ver
